@@ -571,11 +571,11 @@
           <form id="wishForm" onsubmit="addWish(event)" class="space-y-4">
             <div>
               <label class="block text-xs font-bold uppercase text-purple-700 mb-1">Dari Siapa?</label>
-              <input id="wishAuthor" type="text" required placeholder="Contoh: Tante Rina / Kakak" class="w-full px-4 py-2.5 rounded-2xl bg-white border-2 border-pink-100 focus:border-hotPink focus:outline-none text-sm" />
+              <input id="wishAuthor" type="text" required maxlength="50" placeholder="Contoh: Tante Rina / Kakak" class="w-full px-4 py-2.5 rounded-2xl bg-white border-2 border-pink-100 focus:border-hotPink focus:outline-none text-sm" />
             </div>
             <div>
               <label class="block text-xs font-bold uppercase text-purple-700 mb-1">Ucapan & Doa</label>
-              <textarea id="wishMessage" rows="4" required placeholder="Tulis doa terbaik buat Misha..." class="w-full px-4 py-2.5 rounded-2xl bg-white border-2 border-pink-100 focus:border-hotPink focus:outline-none text-sm resize-none"></textarea>
+              <textarea id="wishMessage" rows="4" required maxlength="500" placeholder="Tulis doa terbaik buat Misha..." class="w-full px-4 py-2.5 rounded-2xl bg-white border-2 border-pink-100 focus:border-hotPink focus:outline-none text-sm resize-none"></textarea>
             </div>
             <button type="submit" class="w-full bg-gradient-to-r from-hotPink to-purple-500 text-white font-fredoka font-bold py-3 rounded-2xl shadow-lg hover:scale-[1.02] active:scale-95 transition">
               Tempel Sticky Note 📌
@@ -585,7 +585,7 @@
 
         <!-- Sticky Notes Wall -->
         <div id="wishesWall" class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <!-- Populated by JS + LocalStorage -->
+          <!-- Diisi dari Firestore -->
         </div>
       </div>
     </section>
@@ -903,85 +903,6 @@
     }
 
     // ==========================================
-    // 5. GUESTBOOK / STICKY NOTES (LOCAL STORAGE)
-    // ==========================================
-    const STORAGE_KEY = 'misha_12th_wishes_v1';
-    const noteColors = [
-      'bg-pink-100 border-pink-200 -rotate-1',
-      'bg-amber-100 border-amber-200 rotate-1',
-      'bg-sky-100 border-sky-200 -rotate-1',
-      'bg-purple-100 border-purple-200 rotate-1'
-    ];
-
-    const defaultWishes = [
-      {
-        author: 'Papa 💖',
-        message: 'Happy 12th Birthday Naifa Misha! Tetap jadi anak sholehah, kebanggaan Papa, dan jangan pernah takut bermimpi besar ya Nak. Love you always!',
-        time: '17 Des 2026'
-      },
-      {
-        author: 'Mama 🌸',
-        message: 'Selamat ulang tahun yang ke-12 sayang. Bangga banget sama Misha yang sudah dapat peringkat 3. Sehat terus, ceria terus, dan selalu dalam lindungan Allah SWT.',
-        time: '17 Des 2026'
-      },
-      {
-        author: 'Keluarga Besar 🎉',
-        message: 'Barakallah fii umrik Misha! Makin pinter, makin cantik, makin gaul, dan semoga semua cita-citanya tercapai. Aamiin!',
-        time: '17 Des 2026'
-      }
-    ];
-
-    function getWishes() {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        return saved ? JSON.parse(saved) : defaultWishes;
-      } catch {
-        return defaultWishes;
-      }
-    }
-
-    function renderWishes() {
-      const wall = document.getElementById('wishesWall');
-      const wishes = getWishes();
-      wall.innerHTML = wishes.map((w, i) => `
-        <div class="p-5 rounded-2xl border-2 shadow-md hover:rotate-0 hover:scale-[1.03] transition duration-300 ${noteColors[i % noteColors.length]}">
-          <div class="flex items-center justify-between mb-2">
-            <span class="font-fredoka font-bold text-deepBerry text-base">${escapeHtml(w.author)}</span>
-            <span class="text-[11px] font-semibold text-purple-600/70">${escapeHtml(w.time)}</span>
-          </div>
-          <p class="text-sm text-purple-950/85 leading-relaxed font-medium">"${escapeHtml(w.message)}"</p>
-        </div>
-      `).join('');
-    }
-
-    function addWish(e) {
-      e.preventDefault();
-      const author = document.getElementById('wishAuthor').value.trim();
-      const message = document.getElementById('wishMessage').value.trim();
-      if (!author || !message) return;
-
-      const wishes = getWishes();
-      wishes.unshift({
-        author,
-        message,
-        time: 'Baru saja'
-      });
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(wishes));
-      } catch {}
-
-      document.getElementById('wishForm').reset();
-      renderWishes();
-      confetti({ particleCount: 35, spread: 50, origin: { y: 0.7 } });
-    }
-
-    function escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
-    }
-
-    // ==========================================
     // 6. WEB AUDIO API "HAPPY BIRTHDAY" MELODY
     // ==========================================
     let audioCtx = null;
@@ -1065,8 +986,108 @@
       initFloatingDecor();
       buildCandles();
       renderGallery('all');
-      renderWishes();
     });
+  </script>
+  <!-- GUESTBOOK: Firestore -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, query, orderBy, limit, onSnapshot, serverTimestamp }
+      from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    const app = initializeApp({
+      apiKey: "AIzaSyDdQtZJNse_vVlodGNOFPaQ9b4fo9vFgt4",
+      authDomain: "ultah-misha.firebaseapp.com",
+      projectId: "ultah-misha",
+      storageBucket: "ultah-misha.firebasestorage.app",
+      messagingSenderId: "609018929222",
+      appId: "1:609018929222:web:bc164e364f7fa4583c2a47",
+      measurementId: "G-FLFB9JXGGR"
+    });
+    const wishesRef = collection(getFirestore(app), "wishes");
+
+    const noteColors = [
+      'bg-pink-100 border-pink-200 -rotate-1',
+      'bg-amber-100 border-amber-200 rotate-1',
+      'bg-sky-100 border-sky-200 -rotate-1',
+      'bg-purple-100 border-purple-200 rotate-1'
+    ];
+
+    const defaultWishes = [
+      {
+        author: 'Papa 💖',
+        message: 'Happy 12th Birthday Naifa Misha! Tetap jadi anak sholehah, kebanggaan Papa, dan jangan pernah takut bermimpi besar ya Nak. Love you always!',
+        time: '17 Des 2026'
+      },
+      {
+        author: 'Mama 🌸',
+        message: 'Selamat ulang tahun yang ke-12 sayang. Bangga banget sama Misha yang sudah dapat peringkat 3. Sehat terus, ceria terus, dan selalu dalam lindungan Allah SWT.',
+        time: '17 Des 2026'
+      },
+      {
+        author: 'Keluarga Besar 🎉',
+        message: 'Barakallah fii umrik Misha! Makin pinter, makin cantik, makin gaul, dan semoga semua cita-citanya tercapai. Aamiin!',
+        time: '17 Des 2026'
+      }
+    ];
+
+    let liveWishes = [];
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function formatTime(ts) {
+      return ts ? ts.toDate().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    }
+
+    function renderWishes() {
+      const all = [...liveWishes, ...defaultWishes];
+      document.getElementById('wishesWall').innerHTML = all.map((w, i) => `
+        <div class="p-5 rounded-2xl border-2 shadow-md break-words hover:rotate-0 hover:scale-[1.03] transition duration-300 ${noteColors[i % noteColors.length]}">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="font-fredoka font-bold text-deepBerry text-base">${escapeHtml(w.author)}</span>
+            <span class="text-[11px] font-semibold text-purple-600/70">${escapeHtml(w.time)}</span>
+          </div>
+          <p class="text-sm text-purple-950/85 leading-relaxed font-medium">"${escapeHtml(w.message)}"</p>
+        </div>
+      `).join('');
+    }
+
+    window.addWish = async function (e) {
+      e.preventDefault();
+      const form = e.target;
+      const button = form.querySelector('button[type="submit"]');
+      const author = document.getElementById('wishAuthor').value.trim();
+      const message = document.getElementById('wishMessage').value.trim();
+      if (!author || !message || button.disabled) return;
+
+      button.disabled = true;
+      try {
+        await addDoc(wishesRef, { author, message, createdAt: serverTimestamp() });
+        form.reset();
+        confetti({ particleCount: 35, spread: 50, origin: { y: 0.7 } });
+      } catch (err) {
+        console.error(err);
+        alert('Ucapan gagal terkirim. Coba lagi ya.');
+      } finally {
+        button.disabled = false;
+      }
+    };
+
+    renderWishes();
+    onSnapshot(
+      query(wishesRef, orderBy('createdAt', 'desc'), limit(100)),
+      (snap) => {
+        liveWishes = snap.docs.map((d) => {
+          const w = d.data({ serverTimestamps: 'estimate' });
+          return { author: w.author, message: w.message, time: formatTime(w.createdAt) };
+        });
+        renderWishes();
+      },
+      (err) => console.error('Gagal memuat ucapan:', err)
+    );
   </script>
 </body>
 </html>
